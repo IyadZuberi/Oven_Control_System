@@ -1,0 +1,9 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  oven-logic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run the oven logic tests
+        run: make test

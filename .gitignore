@@ -1,0 +1,27 @@
+# MPLAB X / XC8 build output
+build/
+dist/
+debug/
+nbproject/private/
+*.o
+*.p1
+*.i
+*.hex
+*.elf
+*.map
+*.sym
+*.cmf
+*.rlf
+*.sdb
+*.lst
+*.d
+
+# PC test build
+test_oven
+test_oven.exe
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

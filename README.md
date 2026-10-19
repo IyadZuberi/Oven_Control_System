@@ -1,0 +1,119 @@
+# Oven Control System
+
+[![Tests](https://github.com/IyadZuberi/Oven_Control_System/actions/workflows/tests.yml/badge.svg)](https://github.com/IyadZuberi/Oven_Control_System/actions/workflows/tests.yml)
+
+A microcontroller-based oven controller on a PIC16F18877. A keypad sets the cook time and temperature, a 16x2 LCD shows what is happening, and a thermostat switches a heating element to hold the set temperature. It also watches a door sensor, shows the weight of the food, and shuts everything down if the temperature gets too high.
+
+![The oven controller rig on its breadboards](media/images/cover.jpg)
+
+A Year 2 university project, built by a team of six students. I was the lead programmer. The hardware is built on breadboards with a power resistor as the heating element, so no mains power is involved. This repository holds the control firmware (C, XC8), the hardware documentation and the tests.
+
+| | |
+|---|---|
+| **Microcontroller** | PIC16F18877, 32 MHz internal oscillator |
+| **Language / toolchain** | C99, MPLAB X and XC8 |
+| **Inputs** | 3x4 keypad, LM35 temperature sensor, force sensor (weight), IR door sensor |
+| **Outputs** | 16x2 LCD, heating element (transistor driver), two buzzers |
+| **Software** | State-machine UI, thermostat, door interlock, over-temperature trip, watchdog |
+| **Tests** | 75 automated checks, run on every push |
+
+## Features
+- **Cook mode:** enter a time (mm:ss) and a temperature (30-100 C). A thermostat with 3 C of hysteresis holds the temperature. At zero the heater turns off, the display says "Cooked!" and the buzzer beeps five times.
+- **Monitor mode:** live temperature and weight readout.
+- **Door interlock:** opening the door switches the heater off, pauses the timer and beeps as a reminder. Closing the door resumes cooking.
+- **Over-temperature trip:** at 110 C the heater is cut and the oven stays locked until it has cooled and `*` is pressed.
+- **Cancel any time:** `*` during a cook stops it and turns the heater off.
+- **Watchdog:** a hung program resets the chip and drops the heater.
+
+## The display
+```
+Main menu          Enter time         Enter temperature
+1:Cook (time+C)    Set time  01:30    Set temp    90 C
+2:Temp / Weight    #:next *:back      #:start *:back
+
+Cooking            Door open          Over temperature
+ 61> 90C   01:29    61> 90C   01:29   OVER TEMPERATURE
+Heater ON          Door open!         Cool, press *
+
+Monitor            Finished
+Temp: 24.4C        Cooked!
+Weight: 1.2kg      Enjoy your meal
+```
+
+## How to use it
+| Key | Where | Action |
+|---|---|---|
+| `1` | Main menu | Start a cook: enter time, then temperature |
+| `2` | Main menu | Live temperature and weight |
+| `0`-`9` | Entry screens | Type digits (the time fills in from the right, like a microwave) |
+| `#` | Entry screens | Confirm |
+| `*` | Entry screens | Delete a digit, or go back |
+| `*` | While cooking | Cancel |
+
+The full walkthrough is in [docs/usage.md](docs/usage.md).
+
+## Hardware
+| Part | Role |
+|---|---|
+| PIC16F18877 (40-pin) with PICkit 4 | Microcontroller and programmer |
+| 16x2 HD44780 LCD (4-bit mode) | Display |
+| 3x4 matrix keypad | Input |
+| LM35 temperature sensor (10 mV per degree C) | Temperature |
+| Force-sensitive resistor in a voltage divider | Weight |
+| IR emitter and phototransistor | Door sensor |
+| Power resistor (50 W rating, 15 V supply), NPN driver with heat sink | Heating element |
+| Two buzzers on NPN drivers | Alert and heater-on indicator |
+
+![Block diagram](media/images/block_diagram.png)
+
+Component details, bench measurements and the pin map are in [docs/hardware.md](docs/hardware.md).
+
+![Keypad and LCD on the rig](media/images/keypad_and_lcd.png)
+
+## Software design
+The oven behaviour is separated from the hardware drivers so it can be tested on a PC:
+
+| File | Job |
+|---|---|
+| `oven.c` | Menus, number entry, timer, thermostat, door pause, safety. No hardware access. |
+| `convert.c` | ADC counts to temperature, weight and door state. No hardware access. |
+| `io.c`, `adc.c`, `lcd.c`, `keypad.c` | Hardware drivers: ports, ADC, LCD, keypad scan |
+| `main.c` | Configuration bits, a 50 ms Timer1 tick, and the loop that links sensors, logic and outputs |
+| `config.h` | Every limit, threshold and setting in one place |
+
+Design notes and the state machine are in [docs/design.md](docs/design.md).
+
+## Build and flash
+Tools: MPLAB X IDE, the XC8 compiler (2.40 or later) and a PICkit 4.
+
+1. In MPLAB X create a *Standalone Project* for the **PIC16F18877** with the **XC8** toolchain.
+2. Add every `.c` and `.h` file from `firmware/src`.
+3. Build and program. The configuration bits are set in `main.c`.
+
+Or from a command line: `xc8-cc -mcpu=16F18877 -std=c99 -O2 -o oven.hex firmware/src/*.c`
+
+Check the pin map in [docs/hardware.md](docs/hardware.md) against your wiring, and calibrate the weight constant in `config.h`.
+
+## Tests
+The oven logic and the conversions are tested on a PC with any C compiler:
+
+```
+make test
+```
+
+The 75 checks cover menu navigation, keypad entry limits, thermostat hysteresis, the timer, the door pause, cancel, the over-temperature trip and reset, and a closed-loop simulation of a 3-minute cook at 70 C. They also run automatically on GitHub for every push. See [docs/testing.md](docs/testing.md).
+
+## Safety
+This is a teaching prototype. It uses a low-voltage resistor as the heater and must never be connected to mains power or a real oven. A real appliance would also need a hardware over-temperature cut-out that works without the software.
+
+## Repository layout
+```
+firmware/src/   C source for the PIC16F18877
+tests/          PC tests for the oven logic
+docs/           usage, design, hardware, testing
+media/images/   photos and diagrams
+.github/        CI workflow that runs the tests
+```
+
+## Licence
+MIT. See [LICENSE](LICENSE).
