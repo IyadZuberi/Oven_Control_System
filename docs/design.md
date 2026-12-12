@@ -1,7 +1,7 @@
 # Design
 
 ## Goals
-The brief was to design a microcontroller-controlled oven: measure and control temperature, detect the door, set an operating time, sense the weight of the food, and handle safety (overheating and overcurrent). It had to run from a low-voltage supply with a power resistor as the heater, show its status on an LCD, and take input from a keypad.
+The goal was to design a microcontroller-controlled oven: measure and control temperature, detect the door, set an operating time, sense the weight of the food, and handle safety (overheating and overcurrent). It had to run from a low-voltage supply with a power resistor as the heater, show its status on an LCD, and take input from a keypad.
 
 ![Block diagram](../media/images/block_diagram.png)
 
