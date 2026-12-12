@@ -1,12 +1,49 @@
-# Oven Control System
+<h1 align="center">Oven Control System</h1>
 
-[![Tests](https://github.com/IyadZuberi/Oven_Control_System/actions/workflows/tests.yml/badge.svg)](https://github.com/IyadZuberi/Oven_Control_System/actions/workflows/tests.yml)
+<p align="center">
+  <b>A PIC16F18877 oven controller: keypad, LCD, thermostat, door interlock and an over-temperature trip, in C.</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/IyadZuberi/Oven_Control_System/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/IyadZuberi/Oven_Control_System/actions/workflows/tests.yml/badge.svg"></a>
+  <img alt="C99" src="https://img.shields.io/badge/language-C99-A8B9CC?logo=c&logoColor=white">
+  <img alt="PIC16F18877" src="https://img.shields.io/badge/MCU-PIC16F18877-red">
+  <img alt="XC8" src="https://img.shields.io/badge/toolchain-MPLAB%20X%20%2B%20XC8-blue">
+  <img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-green">
+</p>
+
+<p align="center">
+  <img src="media/images/cover.jpg" width="800" alt="The oven controller rig on its breadboards">
+</p>
+
+---
+
+## Table of contents
+- [What it does](#what-it-does)
+- [At a glance](#at-a-glance)
+- [Features](#features)
+- [The display](#the-display)
+- [How to use it](#how-to-use-it)
+- [Hardware](#hardware)
+- [Architecture](#architecture)
+- [Build and flash](#build-and-flash)
+- [Tests](#tests)
+- [Project structure](#project-structure)
+- [Tech stack](#tech-stack)
+- [Safety](#safety)
+- [Roadmap](#roadmap)
+- [Team](#team)
+- [Licence](#licence)
+
+---
+
+## What it does
 
 A microcontroller-based oven controller on a PIC16F18877. A keypad sets the cook time and temperature, a 16x2 LCD shows what is happening, and a thermostat switches a heating element to hold the set temperature. It also watches a door sensor, shows the weight of the food, and shuts everything down if the temperature gets too high.
 
-![The oven controller rig on its breadboards](media/images/cover.jpg)
+A team project of six; [@IyadZuberi](https://github.com/IyadZuberi) was the lead programmer. The hardware is built on breadboards with a power resistor as the heating element, so no mains power is involved. This repository holds the control firmware (C, XC8), the hardware documentation and the tests.
 
-A Year 2 university project, built by a team of six students. I was the lead programmer. The hardware is built on breadboards with a power resistor as the heating element, so no mains power is involved. This repository holds the control firmware (C, XC8), the hardware documentation and the tests.
+## At a glance
 
 | | |
 |---|---|
@@ -70,6 +107,54 @@ Component details, bench measurements and the pin map are in [docs/hardware.md](
 
 ![Keypad and LCD on the rig](media/images/keypad_and_lcd.png)
 
+## Architecture
+
+```mermaid
+flowchart TB
+  subgraph HW["Hardware"]
+    KP["3x4 keypad"]
+    TS["LM35 temperature"]
+    FS["Force sensor, weight"]
+    DR["IR door sensor"]
+    LCD["16x2 LCD"]
+    HT["Heating element<br/>(transistor driver)"]
+    BZ["Two buzzers"]
+  end
+  subgraph FW["firmware/src (C, XC8)"]
+    DRV["Drivers<br/>io.c, adc.c, lcd.c, keypad.c"]
+    CNV["convert.c<br/>ADC counts to temp, weight, door<br/>(no hardware access)"]
+    OV["oven.c<br/>menus, entry, timer, thermostat,<br/>door pause, safety<br/>(no hardware access)"]
+    MN["main.c<br/>50 ms Timer1 tick + loop, watchdog"]
+  end
+  KP --> DRV
+  TS --> DRV
+  FS --> DRV
+  DR --> DRV
+  DRV --> CNV --> OV
+  MN --- OV
+  OV --> DRV
+  DRV --> LCD
+  DRV --> HT
+  DRV --> BZ
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> Menu
+  Menu --> EnterTime: 1
+  EnterTime --> EnterTemp: #
+  EnterTemp --> Cooking: #
+  Menu --> Monitor: 2
+  Cooking --> DoorOpen: door opens
+  DoorOpen --> Cooking: door closes
+  Cooking --> Finished: timer reaches zero
+  Cooking --> Menu: * cancels
+  Cooking --> OverTemp: 110 C
+  OverTemp --> Menu: cooled and * pressed
+```
+
+The state diagram is a summary of the behaviour described above. The full state machine is in [docs/design.md](docs/design.md).
+
 ## Software design
 The oven behaviour is separated from the hardware drivers so it can be tested on a PC:
 
@@ -106,7 +191,7 @@ The 75 checks cover menu navigation, keypad entry limits, thermostat hysteresis,
 ## Safety
 This is a teaching prototype. It uses a low-voltage resistor as the heater and must never be connected to mains power or a real oven. A real appliance would also need a hardware over-temperature cut-out that works without the software.
 
-## Repository layout
+## Project structure
 ```
 firmware/src/   C source for the PIC16F18877
 tests/          PC tests for the oven logic
@@ -114,6 +199,28 @@ docs/           usage, design, hardware, testing
 media/images/   photos and diagrams
 .github/        CI workflow that runs the tests
 ```
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Microcontroller | PIC16F18877, 32 MHz internal oscillator |
+| Language and toolchain | C99, MPLAB X, XC8, PICkit 4 |
+| Tests | Plain C on a PC with `make test`, GitHub Actions |
+| Hardware design | Breadboard rig, Multisim simulations of the sensors |
+
+## Roadmap
+
+- [x] Cook mode with thermostat hysteresis, timer and door interlock
+- [x] Over-temperature trip and watchdog
+- [x] Monitor mode with live temperature and weight
+- [x] 75 automated checks on a PC
+- [ ] A hardware over-temperature cut-out that works without the software
+- [ ] Calibrate the weight sensor for real use (`config.h` constant)
+
+## Team
+
+A team project of six. Firmware by [@IyadZuberi](https://github.com/IyadZuberi) as lead programmer.
 
 ## Licence
 MIT. See [LICENSE](LICENSE).
